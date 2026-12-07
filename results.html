@@ -1,0 +1,206 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Sizobelle · Results</title>
+  <meta name="description" content="Sizobelle match results: who we played, who won and who lost.">
+  <meta name="theme-color" content="#0f3d2e">
+  <link rel="icon" type="image/png" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <style>
+    :root {
+      --felt: #0f3d2e; --felt-dark: #0b2e22; --felt-deep: #072019;
+      --card: #134a38; --card-hi: #1a5c46; --line: rgba(255,255,255,.1);
+      --text: #f4efe2; --muted: #a9c2b6; --gold: #e8c26a; --gold-dark: #b8913c;
+      --win: #2fb36f; --loss: #e5484d;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; min-height: 100%;
+      background: radial-gradient(120% 80% at 50% 0%, var(--felt) 0%, var(--felt-dark) 60%, var(--felt-deep) 100%) fixed;
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font: inherit; color: inherit; border: 0; background: none; cursor: pointer; }
+    main { max-width: 640px; margin: 0 auto; padding: calc(env(safe-area-inset-top, 0px) + 24px) 16px 48px; }
+    header { text-align: center; padding: 14px 0 6px; }
+    .suits { font-size: 24px; letter-spacing: 10px; color: var(--gold); }
+    .suits .r { color: var(--loss); }
+    h1 {
+      margin: 6px 0 4px; font-size: 44px; font-weight: 800; letter-spacing: 1px;
+      background: linear-gradient(180deg, #f7dc96, var(--gold-dark));
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    header p { margin: 0; color: var(--muted); }
+
+    .record { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 20px; }
+    .stat { background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 14px 6px; text-align: center; }
+    .stat b { display: block; font-size: 30px; font-variant-numeric: tabular-nums; }
+    .stat span { color: var(--muted); font-size: 13px; font-weight: 600; }
+
+    /* Opponent tabs */
+    .tabs {
+      display: flex; gap: 8px;
+      overflow-x: auto; scrollbar-width: none;
+      margin: 24px -16px 0; padding: 0 16px 4px;
+    }
+    .tabs::-webkit-scrollbar { display: none; }
+    .tab {
+      flex: none;
+      padding: 10px 14px;
+      border-radius: 14px;
+      background: var(--card);
+      border: 1.5px solid var(--line);
+      font-weight: 700; font-size: 15px;
+      white-space: nowrap;
+      text-align: left;
+    }
+    .tab small { display: block; font-size: 11px; font-weight: 700; color: var(--muted); margin-top: 2px; }
+    .tab small .w { color: #7be0a8; }
+    .tab small .l { color: #ff9a9d; }
+    .tab.sel { border-color: var(--gold); background: linear-gradient(160deg, rgba(232,194,106,.2), var(--card)); }
+
+    .panel-title { margin: 18px 4px 10px; font-size: 22px; font-weight: 800; }
+    .panel-sub { margin: -6px 4px 12px; color: var(--muted); font-size: 14px; }
+
+    /* Match rows */
+    .match { background: var(--card); border: 1px solid var(--line); border-radius: 16px; margin-bottom: 10px; overflow: hidden; }
+    .match > button {
+      width: 100%; display: flex; align-items: center; gap: 14px;
+      padding: 14px 16px; text-align: left;
+    }
+    .match > button:active { background: var(--card-hi); }
+    .flag {
+      width: 42px; height: 42px; flex: none;
+      border-radius: 12px;
+      display: grid; place-items: center;
+      font-weight: 900; font-size: 20px; color: #fff;
+    }
+    .flag.win { background: var(--win); }
+    .flag.loss { background: var(--loss); }
+    .flag.draw { background: rgba(255,255,255,.18); }
+    .flag.sm { width: 30px; height: 30px; border-radius: 9px; font-size: 15px; }
+    .m-info { flex: 1; min-width: 0; }
+    .m-name { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .m-date { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .m-score { font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; }
+    .chev { color: var(--muted); font-size: 18px; transition: transform .15s; }
+    .match.open .chev { transform: rotate(90deg); }
+    .parties { display: none; padding: 0 16px 14px; }
+    .match.open .parties { display: grid; gap: 8px; }
+    .partie {
+      display: flex; align-items: center; gap: 12px;
+      background: rgba(0,0,0,.2); border-radius: 12px; padding: 8px 12px;
+    }
+    .partie .pn { flex: 1; color: var(--muted); font-weight: 600; }
+    .partie .ps { font-size: 20px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .legend { color: var(--muted); font-size: 12px; text-align: center; margin-top: 14px; line-height: 1.5; }
+    .empty { color: var(--muted); text-align: center; padding: 26px; }
+    footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 30px; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div class="suits">♠<span class="r">♥</span>♣<span class="r">♦</span></div>
+      <h1>Sizobelle</h1>
+      <p>Who we played, who won and who lost</p>
+    </header>
+    <div id="out"><div class="empty">Loading results…</div></div>
+    <footer id="foot"></footer>
+  </main>
+  <script>
+    'use strict';
+    const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+    const fmt = (d) => new Date(d + 'T12:00:00').toLocaleDateString(undefined, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    const flag = (r, sm) => `<span class="flag ${r} ${sm ? 'sm' : ''}">${r === 'win' ? 'W' : r === 'loss' ? 'L' : 'D'}</span>`;
+    const keyOf = (names) => [...names].map((n) => n.trim().toLowerCase()).sort().join('|');
+
+    let groups = [];
+    let selected = null;
+    const opened = new Set();
+
+    function build(data) {
+      const map = new Map();
+      for (const m of data.matches || []) {
+        const k = keyOf(m.opponents);
+        if (!map.has(k)) map.set(k, { key: k, name: m.opponents.join(' & '), matches: [], w: 0, l: 0, d: 0, last: '' });
+        const g = map.get(k);
+        g.matches.push(m);
+        if (m.result === 'win') g.w++; else if (m.result === 'loss') g.l++; else g.d++;
+        if (m.date > g.last) g.last = m.date;
+      }
+      groups = [...map.values()].sort((a, b) => (a.last < b.last ? 1 : -1));
+      groups.forEach((g) => g.matches.sort((a, b) => (a.date < b.date ? 1 : -1)));
+      const fromHash = decodeURIComponent(location.hash.slice(1));
+      selected = (groups.find((g) => g.key === fromHash) || groups[0] || {}).key;
+    }
+
+    function render() {
+      const out = document.getElementById('out');
+      if (!groups.length) { out.innerHTML = '<div class="empty">No matches yet. Come and play us!</div>'; return; }
+      let w = 0, l = 0, pw = 0, pl = 0;
+      groups.forEach((g) => g.matches.forEach((m) => {
+        if (m.result === 'win') w++; else if (m.result === 'loss') l++;
+        pw += m.score.us; pl += m.score.them;
+      }));
+      const g = groups.find((x) => x.key === selected) || groups[0];
+
+      out.innerHTML = `
+        <div class="record">
+          <div class="stat"><b>${w}–${l}</b><span>Matches won–lost</span></div>
+          <div class="stat"><b>${pw}–${pl}</b><span>Parties won–lost</span></div>
+        </div>
+        <div class="tabs" role="tablist">
+          ${groups.map((x) => `
+            <button class="tab ${x.key === g.key ? 'sel' : ''}" role="tab" data-tab="${esc(x.key)}">
+              ${esc(x.name)}
+              <small><span class="w">${x.w}W</span> · <span class="l">${x.l}L</span></small>
+            </button>`).join('')}
+        </div>
+        <div class="panel-title">${esc(g.name)}</div>
+        <div class="panel-sub">Sizobelle ${g.w}–${g.l}${g.d ? `–${g.d}` : ''} against them</div>
+        ${g.matches.map((m) => `
+          <div class="match ${opened.has(m.id) ? 'open' : ''}">
+            <button data-match="${esc(m.id)}">
+              ${flag(m.result)}
+              <div class="m-info">
+                <div class="m-name">${esc(g.name)}</div>
+                <div class="m-date">${fmt(m.date)}</div>
+              </div>
+              <div class="m-score">${m.score.us}–${m.score.them}</div>
+              <div class="chev">›</div>
+            </button>
+            <div class="parties">
+              ${m.parties.map((p, i) => `
+                <div class="partie">
+                  <span class="pn">Partie ${i + 1}</span>
+                  <span class="ps">${p.us}–${p.them}</span>
+                  ${flag(p.winner === 'us' ? 'win' : 'loss', true)}
+                </div>`).join('')}
+            </div>
+          </div>`).join('')}
+        <div class="legend">Scores are Sizobelle first. A match score counts parties won; a partie is won by the first team to win 2 games. Tap a match to see its parties.</div>`;
+    }
+
+    document.addEventListener('click', (e) => {
+      const t = e.target.closest('[data-tab]');
+      if (t) { selected = t.dataset.tab; history.replaceState(null, '', '#' + encodeURIComponent(selected)); render(); return; }
+      const m = e.target.closest('[data-match]');
+      if (m) { const id = m.dataset.match; opened.has(id) ? opened.delete(id) : opened.add(id); render(); }
+    });
+
+    fetch('results.json?t=' + Date.now(), { cache: 'no-store' })
+      .then((r) => { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then((data) => {
+        build(data);
+        render();
+        if (data.updated) document.getElementById('foot').textContent = 'Last updated ' + new Date(data.updated).toLocaleString();
+      })
+      .catch(() => { document.getElementById('out').innerHTML = '<div class="empty">Could not load results.</div>'; });
+  </script>
+</body>
+</html>
