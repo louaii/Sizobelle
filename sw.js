@@ -1,6 +1,6 @@
 // Offline support: cache the app shell, serve from cache first.
 // Bump VERSION whenever any file changes so phones pick up the update.
-const VERSION = 'sizobelle-v4';
+const VERSION = 'sizobelle-v5';
 const FILES = [
   './',
   './index.html',

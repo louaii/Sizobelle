@@ -15,15 +15,15 @@
 
 const MODES = {
   sizobelle: {
-    name: 'Sizobelle', short: 'SIZ', target: 101, canOpen: false, teams: true,
+    name: 'Sizobelle', short: 'SIZ', target: 101, canOpen: false, teams: true, match: true, doublet: true,
     desc: '2 vs 2 · Parties of best of 3 · Queen ♠ 13 · Ten ♦ 10 · Hearts 1 · Doublet 37',
   },
   leekha: {
-    name: 'Leekha', short: 'LKH', target: 101, canOpen: false,
-    desc: 'Queen ♠ 13 · Ten ♦ 10 · Hearts 1 · Doublet 37',
+    name: 'Leekha', short: 'LKH', target: 101, canOpen: false, teams: true, doublet: false,
+    desc: '2 vs 2 · Queen ♠ 13 · Ten ♦ 10 · Hearts 1 · Not published',
   },
   '301': {
-    name: '301', short: '301', target: 301, canOpen: true,
+    name: '301', short: '301', target: 301, canOpen: true, doublet: true,
     desc: 'Open Queen 26 · Open Ten 20 · Doublet 37 / 47 / 50 / 74',
   },
 };
@@ -132,6 +132,12 @@ function matchResult(m) {
 
 function oppLabel(m) { return m.opp.join(' & '); }
 
+// Display names of the two teams: Sizobelle vs opponents in a match, otherwise the partners' names.
+function teamNames(g) {
+  if (g.match && S.match) return [TEAM_NAME, oppLabel(S.match)];
+  return [`${g.players[0]} & ${g.players[1]}`, `${g.players[2]} & ${g.players[3]}`];
+}
+
 function currentPartie(m) { return m.parties[m.parties.length - 1]; }
 
 /* ---------- State ---------- */
@@ -139,7 +145,7 @@ function currentPartie(m) { return m.parties[m.parties.length - 1]; }
 function freshState() {
   return {
     game: null, past: [], lastNames: ['', '', '', ''],
-    match: null, matches: [], lastOpp: ['', ''],
+    match: null, matches: [], lastOpp: ['', ''], lastTeams: ['', '', '', ''],
     settings: { us: ['', ''], owner: 'louaii', repo: 'Sizobelle', token: '' },
   };
 }
@@ -309,7 +315,7 @@ function renderHome() {
   let resume = '';
   if (g) {
     let line;
-    if (g.teams && S.match) {
+    if (g.match && S.match) {
       const ms = matchScore(S.match);
       const pw = partieWins(currentPartie(S.match));
       line = `vs ${esc(oppLabel(S.match))} · Parties ${ms.us}–${ms.them} · This partie ${pw.us}–${pw.them}`;
@@ -322,7 +328,7 @@ function renderHome() {
       <button class="mode-card resume" data-a="resume">
         <div class="badge">${MODES[g.mode].short}</div>
         <div class="info">
-          <div class="name">${esc(MODES[g.mode].name)}${g.teams ? ' match' : ` · Round ${g.rounds.length + 1}`}</div>
+          <div class="name">${esc(MODES[g.mode].name)}${g.match ? ' match' : ` · Round ${g.rounds.length + 1}`}</div>
           <div class="desc">${line}</div>
         </div>
         <div class="chev">›</div>
@@ -375,18 +381,17 @@ function renderHome() {
 
 function renderSetup() {
   const m = MODES[setup.mode];
-  const team = !!m.teams;
   const rules = setup.mode === '301'
     ? `<b>Hearts</b> 1 each · <b>Queen ♠</b> 13, or 26 if opened · <b>Ten ♦</b> 10, or 20 if opened.<br>
        <b>Doublet</b> (one player takes the Queen, the Ten and all hearts): 37 · Ten opened 47 · Queen opened 50 · both opened 74. Everyone else scores 0.<br>
        Game ends at <b>301</b>. Lowest score wins.`
-    : team
+    : m.match
       ? `<b>Hearts</b> 1 each · <b>Queen ♠</b> 13 · <b>Ten ♦</b> 10 · <b>Doublet</b> 37, everyone else 0.<br>
          Partners' points add up. A game ends when a team reaches <b>101</b>; the lower team wins.<br>
          First team to win <b>2 games</b> wins the partie. Play as many parties as you like, then finish the match.`
       : `<b>Hearts</b> 1 each · <b>Queen ♠</b> 13 · <b>Ten ♦</b> 10.<br>
-         <b>Doublet</b> (one player takes the Queen, the Ten and all hearts): 37, everyone else scores 0.<br>
-         Game ends at <b>101</b>. Lowest score wins.`;
+         2 vs 2: partners' points add up. The game ends when a team reaches <b>101</b>; the lower team wins.<br>
+         Leekha games stay on this phone and are never published.`;
 
   const field = (id, val, ph, seat) => `
     <label class="field">
@@ -395,38 +400,51 @@ function renderSetup() {
              maxlength="14" autocomplete="off" autocapitalize="words" enterkeyhint="next">
     </label>`;
 
-  const players = team
-    ? `<div class="section-title">${TEAM_NAME} (us, hidden in public log)</div>
+  let players;
+  if (m.match) {
+    players = `<div class="section-title">${TEAM_NAME} (us, hidden in public log)</div>
        ${field('us0', setup.names[0], 'Me', '♠')}
        ${field('us1', setup.names[1], 'Partner', '♠')}
        <div class="section-title">Opponents (shown in public log)</div>
        ${field('opp0', setup.opp[0], 'Opponent 1', '♦')}
-       ${field('opp1', setup.opp[1], 'Opponent 2', '♦')}`
-    : `<div class="section-title">Players</div>
+       ${field('opp1', setup.opp[1], 'Opponent 2', '♦')}`;
+  } else if (m.teams) {
+    players = `<div class="section-title">Team 1</div>
+       ${field('name0', setup.names[0], 'Player 1', '♠')}
+       ${field('name1', setup.names[1], 'Player 2', '♠')}
+       <div class="section-title">Team 2</div>
+       ${field('name2', setup.names[2], 'Player 3', '♦')}
+       ${field('name3', setup.names[3], 'Player 4', '♦')}`;
+  } else {
+    players = `<div class="section-title">Players</div>
        ${[0, 1, 2, 3].map((i) => field(`name${i}`, setup.names[i], `Player ${i + 1}`, i + 1)).join('')}`;
+  }
 
-  $app.innerHTML = `
-    <div class="top">
-      <button class="icon-btn" data-a="home" aria-label="Back">‹</button>
-      <h1>New ${esc(m.name)} ${team ? 'match' : 'game'}</h1>
-    </div>
-    ${players}
-    <div class="section-title">Rules</div>
+  const doubletToggle = m.doublet ? `
     <div class="toggle-row" data-a="toggle-doublet">
       <div>
         <div class="t">Doublet scoring</div>
         <div class="s">Taking every scoring card counts as a doublet</div>
       </div>
       <div class="switch ${setup.doublet ? 'on' : ''}"></div>
+    </div>` : '';
+
+  $app.innerHTML = `
+    <div class="top">
+      <button class="icon-btn" data-a="home" aria-label="Back">‹</button>
+      <h1>New ${esc(m.name)} ${m.match ? 'match' : 'game'}</h1>
     </div>
+    ${players}
+    <div class="section-title">Rules</div>
+    ${doubletToggle}
     <div class="rules">${rules}</div>
     <div class="dock"><div class="dock-inner">
-      <button class="primary" data-a="start">Start ${team ? 'match' : 'game'}</button>
+      <button class="primary" data-a="start">Start ${m.match ? 'match' : 'game'}</button>
     </div></div>`;
 }
 
 function statusBar(g) {
-  if (!g.teams || !S.match) return '';
+  if (!g.match || !S.match) return '';
   const m = S.match;
   const ms = matchScore(m);
   const p = currentPartie(m);
@@ -450,7 +468,7 @@ function renderGame() {
   if (g.teams) {
     const tt = teamTotals(g);
     const lead = tt[0] === tt[1] ? -1 : tt[0] < tt[1] ? 0 : 1;
-    const names = [TEAM_NAME, oppLabel(S.match)];
+    const names = teamNames(g);
     board = `<div class="board teams">${[0, 1].map((k) => {
       const left = g.target - tt[k];
       const pct = Math.min(100, (tt[k] / g.target) * 100);
@@ -514,7 +532,7 @@ function renderGame() {
       : '<div class="rounds"><div class="empty">No rounds yet. Tap the button below after the first hand.</div></div>'}
     <div class="dock"><div class="dock-inner">
       ${isOver(g)
-        ? `<button class="primary" data-a="show-over">Game over · ${g.teams ? 'continue' : 'see results'}</button>`
+        ? `<button class="primary" data-a="show-over">Game over · ${g.match ? 'continue' : 'see results'}</button>`
         : `<button class="primary" data-a="add">+ Add round ${g.rounds.length + 1}</button>`}
     </div></div>`;
 }
@@ -672,7 +690,7 @@ function renderSheet() {
   let body = '';
   if (sheet === 'round') body = roundSheet();
   else if (sheet === 'menu') body = menuSheet();
-  else if (sheet === 'over') body = S.game.teams ? teamOverSheet() : overSheet();
+  else if (sheet === 'over') body = S.game.match ? teamOverSheet() : S.game.teams ? teamGameOverSheet() : overSheet();
   // Same sheet already open: swap only its contents so it doesn't slide in again.
   const inner = $sheet.querySelector('.sheet-inner');
   if (inner && $sheet.dataset.kind === sheet) {
@@ -734,8 +752,8 @@ function roundSheet() {
 
   const teamPreview = g.teams && valid ? `
     <div class="team-preview">
-      <span>${TEAM_NAME} <b>+${preview[0] + preview[1]}</b></span>
-      <span>${esc(oppLabel(S.match))} <b>+${preview[2] + preview[3]}</b></span>
+      <span>${esc(teamNames(g)[0])} <b>+${preview[0] + preview[1]}</b></span>
+      <span>${esc(teamNames(g)[1])} <b>+${preview[2] + preview[3]}</b></span>
     </div>` : '';
 
   return `
@@ -777,7 +795,7 @@ function roundSheet() {
 
 function menuSheet() {
   const g = S.game;
-  if (g.teams) {
+  if (g.match) {
     const ms = matchScore(S.match);
     return `
       <h2>Match options</h2>
@@ -829,6 +847,35 @@ function overSheet() {
     </div>`;
 }
 
+// Leekha: a single 2 vs 2 game, lower team wins.
+function teamGameOverSheet() {
+  const g = S.game;
+  const tt = teamTotals(g);
+  const names = teamNames(g);
+  const w = tt[0] < tt[1] ? 0 : 1;
+  return `
+    <div class="winner">
+      <div class="trophy">🏆</div>
+      <div class="wn">${esc(names[w])}</div>
+      <div class="ws">win · ${MODES[g.mode].name} · ${g.rounds.length} rounds</div>
+    </div>
+    <div class="rank">
+      ${[w, 1 - w].map((k, pos) => `
+        <div class="rank-row ${pos === 0 ? 'first' : 'bust'}">
+          <div class="pos">${pos + 1}</div>
+          <div class="rn">${esc(names[k])}</div>
+          <div class="rs">${tt[k]}</div>
+        </div>`).join('')}
+    </div>
+    <div class="sheet-actions">
+      <button class="primary" data-a="rematch">Play again</button>
+      <div class="row2">
+        <button class="secondary" data-a="undo">Undo last round</button>
+        <button class="secondary" data-a="finish-home">Home</button>
+      </div>
+    </div>`;
+}
+
 // Shows what this game means for the partie and match, before it is recorded.
 function teamOverSheet() {
   const g = S.game;
@@ -864,17 +911,19 @@ function teamOverSheet() {
 /* ---------- Actions ---------- */
 
 function startSetup(mode) {
-  if (MODES[mode].teams) {
+  const m = MODES[mode];
+  if (m.match) {
     setup = { mode, names: [...S.settings.us], opp: [...S.lastOpp], doublet: true };
   } else {
-    setup = { mode, names: [...S.lastNames], doublet: true };
+    const last = m.teams ? S.lastTeams : S.lastNames;
+    setup = { mode, names: [...(last || ['', '', '', ''])], doublet: m.doublet };
   }
   view = 'setup';
 }
 
 function readNames() {
   if (!setup) return;
-  if (MODES[setup.mode].teams) {
+  if (MODES[setup.mode].match) {
     for (let i = 0; i < 2; i++) {
       const u = document.getElementById(`us${i}`); if (u) setup.names[i] = u.value;
       const o = document.getElementById(`opp${i}`); if (o) setup.opp[i] = o.value;
@@ -891,6 +940,7 @@ function newGame(mode, players, doublet) {
   S.game = {
     mode, players, doublet,
     teams: !!MODES[mode].teams,
+    match: !!MODES[mode].match,
     target: MODES[mode].target,
     rounds: [],
     created: Date.now(),
@@ -900,7 +950,14 @@ function newGame(mode, players, doublet) {
 
 function archiveGame() {
   const g = S.game;
-  if (!g || g.teams || !g.rounds.length || !isOver(g)) return;
+  if (!g || g.match || !g.rounds.length || !isOver(g)) return;
+  if (g.teams) {
+    const tt = teamTotals(g);
+    const names = teamNames(g);
+    S.past.unshift({ mode: g.mode, date: Date.now(), winner: names[tt[0] < tt[1] ? 0 : 1], scores: tt, players: g.players });
+    S.past = S.past.slice(0, 50);
+    return;
+  }
   const rank = ranking(g);
   const best = rank[0].score;
   S.past.unshift({
@@ -916,7 +973,7 @@ function archiveGame() {
 // Saves the finished team game into the current partie; opens a new partie if decided.
 function recordTeamGame() {
   const g = S.game;
-  if (!g || !g.teams || !isOver(g)) return;
+  if (!g || !g.match || !isOver(g)) return;
   const tt = teamTotals(g);
   const p = currentPartie(S.match);
   p.games.push({ us: tt[0], them: tt[1], winner: teamWinner(g), rounds: g.rounds });
@@ -931,7 +988,7 @@ function nextTeamGame() {
 
 function finishMatch() {
   const m = S.match;
-  if (S.game && S.game.teams && isOver(S.game)) recordTeamGame();
+  if (S.game && S.game.match && isOver(S.game)) recordTeamGame();
   // Keep only decided parties.
   m.parties = m.parties.filter((p) => p.winner);
   m.finished = Date.now();
@@ -976,7 +1033,7 @@ const actions = {
   new(el) {
     const mode = el.dataset.mode;
     const matchBusy = S.match && (S.game?.rounds.length || S.match.parties.some((p) => p.games.length));
-    const gameBusy = S.game && !S.game.teams && S.game.rounds.length && !isOver(S.game);
+    const gameBusy = S.game && !S.game.match && S.game.rounds.length && !isOver(S.game);
     if (matchBusy || gameBusy) {
       const what = matchBusy ? `the match vs ${oppLabel(S.match)}` : 'the current game';
       if (!confirm(`Starting this replaces ${what}. Continue? (To keep it, go back and resume it, or finish the match from its ⋯ menu.)`)) return;
@@ -1020,7 +1077,7 @@ const actions = {
   'toggle-doublet'() { readNames(); setup.doublet = !setup.doublet; },
   start() {
     readNames();
-    if (MODES[setup.mode].teams) {
+    if (MODES[setup.mode].match) {
       const us = setup.names.map((n, i) => n.trim() || (i ? 'Partner' : 'Me'));
       const opp = setup.opp.map((n, i) => n.trim() || `Opponent ${i + 1}`);
       S.settings.us = us;
@@ -1032,7 +1089,8 @@ const actions = {
       newGame('sizobelle', [...us, ...opp], setup.doublet);
     } else {
       const players = setup.names.map((n, i) => n.trim() || `Player ${i + 1}`);
-      S.lastNames = setup.names.map((n) => n.trim());
+      if (MODES[setup.mode].teams) S.lastTeams = setup.names.map((n) => n.trim());
+      else S.lastNames = setup.names.map((n) => n.trim());
       archiveGame();
       S.match = null; // only one thing is played at a time
       newGame(setup.mode, players, setup.doublet);
